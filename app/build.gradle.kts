@@ -40,6 +40,9 @@ android {
 }
 
 dependencies {
+    implementation("com.squareup.retrofit2:retrofit:2.11.0") //supabase
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0") //supabase
+
     implementation("com.github.bumptech.glide:glide:4.16.0") //tambahin untuk listview
     implementation("com.tbuonomo:dotsindicator:5.1.0") // menerapkan DotsIndicator
     implementation("androidx.gridlayout:gridlayout:1.0.0") // menerapkan GridLayout
