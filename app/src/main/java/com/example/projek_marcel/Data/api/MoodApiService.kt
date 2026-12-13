@@ -1,4 +1,6 @@
 package com.example.projek_marcel.Data.api
+
+import com.example.projek_marcel.Data.model.Mood
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -8,7 +10,7 @@ import retrofit2.http.Headers
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Query
-import com.example.projek_marcel.Data.model.Mood
+
 interface MoodApiService {
     @Headers("Accept-Profile: projekandroid")
     @GET("mood")
@@ -19,6 +21,14 @@ interface MoodApiService {
         @Query("order") order: String = "id.desc"
     ): List<Mood>
 
+    // Query khusus untuk mengambil kolom title saja (lebih ringan untuk hitung mood terbanyak)
+    @Headers("Accept-Profile: projekandroid")
+    @GET("mood")
+    suspend fun getMoodTitles(
+        @Header("apikey") apiKey: String,
+        @Query("id_user") userFilter: String = "eq.1",
+        @Query("select") columns: String = "title"
+    ): List<Mood>
 
     @Headers("Content-Profile: projekandroid")
     @POST("mood")

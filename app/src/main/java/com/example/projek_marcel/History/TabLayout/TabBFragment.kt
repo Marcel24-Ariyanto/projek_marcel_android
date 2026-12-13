@@ -1,73 +1,134 @@
 package com.example.projek_marcel.History.TabLayout
 
+import android.content.Intent
 import android.os.Bundle
-import androidx.fragment.app.Fragment
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.core.view.isVisible
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import com.example.projek_marcel.Data.DateFilterHelper
-import com.example.projek_marcel.Data.entity.MoodEntity
-import com.example.projek_marcel.Mood.AppDatabase
-import com.example.projek_marcel.Mood.MoodAdapter
-import com.example.projek_marcel.R
-import com.example.projek_marcel.databinding.FragmentTabABinding
+import com.example.projek_marcel.Data.api.RetrofitClient
+import com.example.projek_marcel.Data.model.Mood
+import com.example.projek_marcel.Mood.MoodAdapterAPI
+import com.example.projek_marcel.Mood.MoodFormAPIActivity
 import com.example.projek_marcel.databinding.FragmentTabBBinding
 import kotlinx.coroutines.launch
-
+import java.text.SimpleDateFormat
+import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 
 class TabBFragment : Fragment() {
-    private lateinit var db: AppDatabase
-    private lateinit var adapter: MoodAdapter
+
     private var _binding: FragmentTabBBinding? = null
     private val binding get() = _binding!!
-
-    private val moods = mutableListOf<MoodEntity>()
+    private lateinit var adapter: MoodAdapterAPI
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
+    ): View {
         _binding = FragmentTabBBinding.inflate(inflater, container, false)
         return binding.root
     }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-//        val productAdapter = ItemHistoryAdapter(historyList) { selectedItem ->
-//            Toast.makeText(
-//                requireContext(),
-//                "Anda memilih ${selectedItem.senderName}",
-//                Toast.LENGTH_SHORT
-//            ).show()
-//        }
-        db = AppDatabase.getInstance((requireContext()))
-        adapter = MoodAdapter(moods)
+        super.onViewCreated(view, savedInstanceState)
+
+        adapter = MoodAdapterAPI(
+            onEdit = { mood -> openForm(mood) }
+        )
+
         binding.rvProducts.apply {
             layoutManager = GridLayoutManager(requireContext(), 1)
-        }
-        binding.rvProducts.adapter = adapter
-
-        fetchMoods()
-    }
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
-    private fun fetchMoods() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            // Tinggal ganti string filter sesuai kebutuhan Tab B ("1_BULAN", "3_BULAN", dll.)
-            val startTime = DateFilterHelper.getStartTimeByFilter("3_BULAN")
-            val result = db.moodDao().getMoodsAfter(startTime)
-            moods.clear()
-            moods.addAll(result)
-            adapter.notifyDataSetChanged()
+            adapter = this@TabBFragment.adapter
         }
     }
+
     override fun onResume() {
         super.onResume()
-        if (_binding != null) fetchMoods()
+        if (_binding != null) loadMood()
     }
 
+    private fun openForm(mood: Mood? = null) {
+        val intent = Intent(requireContext(), MoodFormAPIActivity::class.java)
+        if (mood != null) {
+            intent.putExtra("id", mood.id)
+            intent.putExtra("title", mood.title)
+            intent.putExtra("description", mood.description)
+            intent.putExtra("img", mood.img)
+            intent.putExtra("date", mood.date)
+        }
+        startActivity(intent)
+    }
 
+    private fun loadMood() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val allMoods = RetrofitClient.service.getMood(
+                    RetrofitClient.API_KEY
+                )
+                if (_binding == null) return@launch
+                val startTime = DateFilterHelper.getStartTimeByFilter("3_BULAN")
+                val filteredMoods = allMoods.filter { mood ->
+                    val moodTime = parseDateToMillis(mood.date)
+                    moodTime >= startTime
+                }
+                Log.d("TAB_B_API", "Total: ${allMoods.size}, 3 Bulan: ${filteredMoods.size}")
+                adapter.updateBuku(filteredMoods)
+                binding.rvProducts.isVisible = filteredMoods.isNotEmpty()
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("TAB_B_API", "Error load mood: ${e.message}", e)
+                if (_binding != null) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Gagal memuat daftar mood: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun parseDateToMillis(dateValue: Any?): Long {
+        if (dateValue == null) return 0L
+        if (dateValue is Long) return dateValue
+
+        val dateStr = dateValue.toString().trim()
+        dateStr.toLongOrNull()?.let { return it }
+
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd",
+            "dd-MM-yyyy",
+            "dd/MM/yyyy"
+        )
+
+        for (pattern in formats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.getDefault())
+                val parsed = sdf.parse(dateStr)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {
+            }
+        }
+        return 0L
+    }
+
+    override fun onDestroyView() {
+        binding.rvProducts.adapter = null
+        _binding = null
+        super.onDestroyView()
+    }
 }
