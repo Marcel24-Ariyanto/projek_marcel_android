@@ -1,47 +1,176 @@
 package com.example.projek_marcel.Home
 
+import android.content.Context.MODE_PRIVATE
 import android.content.Intent
 import android.os.Bundle
-import androidx.fragment.app.Fragment
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import com.example.projek_marcel.Mood.MoodFormActivity
-import com.example.projek_marcel.toolbar.DetailActivity
+import android.widget.Toast
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.example.projek_marcel.Data.api.RetrofitClient
+import com.example.projek_marcel.Data.model.Mood
+import com.example.projek_marcel.Mood.MoodFormAPIActivity
+import com.example.projek_marcel.R
 import com.example.projek_marcel.databinding.FragmentHomeBinding
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 
 class HomeFragment : Fragment() {
-    // TODO: Rename and change types of parameters
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
 
+    // Menyimpan 1 data mood terbaru
+    private var latestMood: Mood? = null
+
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        // Inflate the layout for this fragment
-        _binding = FragmentHomeBinding.inflate(inflater,container,false)
-
-
-
+    ): View {
+        _binding = FragmentHomeBinding.inflate(inflater, container, false)
         return binding.root
-
-
     }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        binding.btnLihatDetail.setOnClickListener {
-            startActivity(Intent(requireContext(), DetailActivity::class.java))
-        }
+        super.onViewCreated(view, savedInstanceState)
+
+        val sharedPref = requireContext().getSharedPreferences("user_pref", MODE_PRIVATE)
+        val fullName = sharedPref.getString("full_name", "")
+        val username = sharedPref.getString("username", "")
+
+        val namaTampil = if (!fullName.isNullOrBlank()) fullName else username
+        binding.txtUsername.text = "Halo $namaTampil"
+
+        // Tambah mood baru (sama seperti fabAddNote di HistoryFragment)
         binding.btnTambahMood.setOnClickListener {
-            startActivity(Intent(requireContext(), MoodFormActivity::class.java))
+            openForm()
         }
-        binding.gridLayout.setOnClickListener {
-            startActivity(Intent(requireContext(), GridLayoutActivity::class.java))
+
+        // Lihat / edit detail mood terbaru (sama seperti onEdit di HistoryFragment)
+        binding.btnLihatDetail.setOnClickListener {
+            latestMood?.let { mood -> openForm(mood) }
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null) loadMood()
+    }
 
+    private fun openForm(mood: Mood? = null) {
+        val intent = Intent(requireContext(), MoodFormAPIActivity::class.java)
+        if (mood != null) {
+            intent.putExtra("id", mood.id)
+            intent.putExtra("title", mood.title)
+            intent.putExtra("description", mood.description)
+            intent.putExtra("img", mood.img)
+            intent.putExtra("date", mood.date)
+        }
+        startActivity(intent)
+    }
 
+    private fun loadMood() {
+        val sharedPref = requireContext().getSharedPreferences("user_pref", MODE_PRIVATE)
+        val userId = sharedPref.getInt("user_id", 0)
 
+        if (userId == 0) {
+            Toast.makeText(requireContext(), "Sesi user tidak ditemukan", Toast.LENGTH_SHORT).show()
+            return
+        }
 
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                // Ambil data dari Supabase sesuai id_user yang sedang login
+                val allMoods = RetrofitClient.service.getMood(
+                    apiKey = RetrofitClient.API_KEY,
+                    userFilter = "eq.$userId"
+                )
+
+                if (_binding == null) return@launch
+
+                // Ambil 1 data dengan tanggal terbaru (jika tanggal sama, ambil id terbesar)
+                val newestMood = allMoods.maxWithOrNull(
+                    compareBy<Mood> { parseDateToMillis(it.date) }
+                        .thenBy { it.id }
+                )
+
+                latestMood = newestMood
+
+                if (newestMood != null) {
+                    binding.materialCardView2.visibility = View.VISIBLE
+                    binding.textView19.text = "Catatan Terakhir"
+
+                    binding.textView20.text = newestMood.title
+                    binding.textView21.text = newestMood.description
+                    binding.imageView8.setImageResource(getMoodIcon(newestMood.title))
+                } else {
+                    binding.materialCardView2.visibility = View.GONE
+                    binding.textView19.text = "Belum ada catatan mood"
+                }
+
+                Log.d("HOME_API", "User $userId - Total: ${allMoods.size}, Terbaru: ${newestMood?.title}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("HOME_API", "Error load mood: ${e.message}", e)
+                if (_binding != null) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Gagal memuat catatan terakhir: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun getMoodIcon(title: String?): Int {
+        val key = (title ?: "").lowercase(Locale.getDefault())
+        return when {
+            key.contains("senang") || key.contains("bahagia") -> R.drawable.emoji_bahagia
+            key.contains("biasa") -> R.drawable.emoji_biasa
+            key.contains("sedih") -> R.drawable.emoji_sedih
+            key.contains("lelah") -> R.drawable.emoji_lelah
+            key.contains("marah") -> R.drawable.emoji_marah
+            else -> R.drawable.emoji_bahagia
+        }
+    }
+
+    private fun parseDateToMillis(dateValue: Any?): Long {
+        if (dateValue == null) return 0L
+        if (dateValue is Long) return dateValue
+
+        val dateStr = dateValue.toString().trim()
+        dateStr.toLongOrNull()?.let { return it }
+
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd",
+            "dd-MM-yyyy",
+            "dd/MM/yyyy"
+        )
+
+        for (pattern in formats) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.getDefault())
+                val parsed = sdf.parse(dateStr)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {
+            }
+        }
+        return 0L
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
+    }
 }

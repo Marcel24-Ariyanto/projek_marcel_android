@@ -4,7 +4,11 @@
 
     <!-- tambahin jika ingni akses internet -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!--    keperluan notifikasi-->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!--    keperluan notifikasi-->
     <!--  -->
     <application
         android:allowBackup="true"
@@ -15,6 +19,9 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Projek_Marcel">
+        <receiver
+            android:name=".Notification.MoodReminderReceiver"
+            android:exported="false" />
         <activity
             android:name=".SplashScreenActivity"
             android:exported="true"
@@ -29,10 +36,7 @@
             android:name=".MainActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".DetailActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".toolbar.DetailActivity"
             android:exported="false"

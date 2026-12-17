@@ -11,6 +11,7 @@ import java.util.Locale
 
 class MoodAdapterAPI(
     private val onEdit: (Mood) -> Unit,
+    private val onLongClick: (Mood) -> Unit
 ) : RecyclerView.Adapter<MoodAdapterAPI.BukuViewHolder>() {
 
     private val items = mutableListOf<Mood>()
@@ -45,6 +46,12 @@ class MoodAdapterAPI(
 
         holder.itemView.setOnClickListener {
             onEdit(mood)
+        }
+
+        // Listener klik lama untuk memunculkan Snackbar hapus
+        holder.itemView.setOnLongClickListener {
+            onLongClick(mood)
+            true
         }
     }
 

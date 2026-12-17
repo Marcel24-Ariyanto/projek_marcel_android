@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -17,6 +18,7 @@ import com.example.projek_marcel.Data.model.Mood
 import com.example.projek_marcel.Mood.MoodAdapterAPI
 import com.example.projek_marcel.Mood.MoodFormAPIActivity
 import com.example.projek_marcel.databinding.FragmentHistoryBinding
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -40,11 +42,71 @@ class HistoryFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         binding.toolbar.title = "Riwayat Minggu ini"
         adapter = MoodAdapterAPI(
-            onEdit = { buku -> openForm(buku) }
+            onEdit = { buku -> openForm(buku) },
+            onLongClick = { mood -> showDeleteSnackbar(mood) }
         )
         binding.rvProducts.layoutManager = LinearLayoutManager(requireContext())
         binding.rvProducts.adapter = adapter
         binding.fabAddNote.setOnClickListener { openForm() }
+    }
+
+    private fun showDeleteSnackbar(mood: Mood) {
+        Snackbar.make(
+            binding.root,
+            "Hapus catatan \"${mood.title}\"?",
+            Snackbar.LENGTH_LONG
+        )
+            .setAction("Hapus") {
+                showDeleteConfirmDialog(mood) // <-- Munculkan AlertDialog dulu
+            }
+            .setActionTextColor(
+                androidx.core.content.ContextCompat.getColor(
+                    requireContext(),
+                    android.R.color.holo_red_light
+                )
+            )
+            .show()
+    }
+    private fun showDeleteConfirmDialog(mood: Mood) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Konfirmasi Hapus")
+            .setMessage("Yakin ingin menghapus catatan \"${mood.title}\"? Tindakan ini tidak bisa dibatalkan.")
+            .setPositiveButton("Ya, Hapus") { _, _ ->
+                deleteMood(mood)
+            }
+            .setNegativeButton("Batal") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun deleteMood(mood: Mood) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                // Sesuaikan nama fungsi dan parameter dengan ApiService kamu
+                RetrofitClient.service.deleteMood(
+                    apiKey = RetrofitClient.API_KEY,
+                    idFilter = "eq.${mood.id}"
+                )
+
+                if (_binding == null) return@launch
+
+                Snackbar.make(binding.root, "Catatan berhasil dihapus", Snackbar.LENGTH_SHORT).show()
+                // Muat ulang daftar agar data yang dihapus langsung hilang dari layar
+                loadMood()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("HISTORY_API", "Error delete mood: ${e.message}", e)
+                if (_binding != null) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Gagal menghapus catatan: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -65,11 +127,20 @@ class HistoryFragment : Fragment() {
     }
 
     private fun loadMood() {
+        val sharedPref = requireContext().getSharedPreferences("user_pref", android.content.Context.MODE_PRIVATE)
+        val userId = sharedPref.getInt("user_id", 0)
+
+        if (userId == 0) {
+            Toast.makeText(requireContext(), "Sesi user tidak ditemukan", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                // Ambil semua data dari Supabase
+                // Ambil data dari Supabase sesuai id_user yang sedang login
                 val allMoods = RetrofitClient.service.getMood(
-                    RetrofitClient.API_KEY
+                    apiKey = RetrofitClient.API_KEY,
+                    userFilter = "eq.$userId"
                 )
 
                 if (_binding == null) return@launch
@@ -83,7 +154,7 @@ class HistoryFragment : Fragment() {
                     moodTime >= startTime
                 }
 
-                Log.d("HISTORY_API", "Total: ${allMoods.size}, 1 Minggu: ${filteredMoods.size}")
+                Log.d("HISTORY_API", "User $userId - Total: ${allMoods.size}, 1 Minggu: ${filteredMoods.size}")
                 adapter.updateBuku(filteredMoods)
                 binding.rvProducts.isVisible = filteredMoods.isNotEmpty()
             } catch (e: CancellationException) {

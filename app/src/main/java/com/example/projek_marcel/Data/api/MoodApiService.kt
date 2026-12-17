@@ -10,23 +10,21 @@ import retrofit2.http.Headers
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Query
-
 interface MoodApiService {
     @Headers("Accept-Profile: projekandroid")
     @GET("mood")
     suspend fun getMood(
         @Header("apikey") apiKey: String,
-        @Query("id_user") userFilter: String = "eq.1",
+        @Query("id_user") userFilter: String, // Wajib diisi: "eq.<id_user>"
         @Query("select") columns: String = "*",
-        @Query("order") order: String = "id.desc"
+        @Query("order") order: String = "date.desc"
     ): List<Mood>
 
-    // Query khusus untuk mengambil kolom title saja (lebih ringan untuk hitung mood terbanyak)
     @Headers("Accept-Profile: projekandroid")
     @GET("mood")
     suspend fun getMoodTitles(
         @Header("apikey") apiKey: String,
-        @Query("id_user") userFilter: String = "eq.1",
+        @Query("id_user") userFilter: String, // Wajib diisi: "eq.<id_user>"
         @Query("select") columns: String = "title"
     ): List<Mood>
 
@@ -51,4 +49,5 @@ interface MoodApiService {
         @Header("apikey") apiKey: String,
         @Query("id") idFilter: String
     ): Response<Unit>
+
 }

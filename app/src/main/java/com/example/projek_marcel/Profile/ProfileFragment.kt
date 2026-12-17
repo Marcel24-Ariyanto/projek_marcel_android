@@ -1,16 +1,27 @@
 package com.example.projek_marcel.Profile
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.Context.MODE_PRIVATE
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.projek_marcel.Data.api.RetrofitClient
 import com.example.projek_marcel.Data.model.Mood
+import com.example.projek_marcel.HalamanLogin
+import com.example.projek_marcel.Helper.ReminderScheduler
 import com.example.projek_marcel.History.TabLayout.HistoryActivity
 import com.example.projek_marcel.R
 import com.example.projek_marcel.databinding.FragmentProfileBinding
@@ -25,6 +36,15 @@ class ProfileFragment : Fragment() {
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
 
+    private val requestPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                showTimePickerAndSchedule()
+            } else {
+                Toast.makeText(requireContext(), "Izin notifikasi ditolak", Toast.LENGTH_SHORT).show()
+            }
+        }
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -37,19 +57,137 @@ class ProfileFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         (requireActivity() as AppCompatActivity).supportActionBar?.title = "Profile"
 
+        val sharedPref = requireContext().getSharedPreferences("user_pref", MODE_PRIVATE)
+        val fullName = sharedPref.getString("full_name", "")
+        var gender = sharedPref.getString("gender", "")
+        gender = if (gender.equals("Man")) "Pria" else "Wanita"
+
+        binding.tvProfileName.text = fullName
+        binding.tvProfileGender.text = gender
+
         binding.menuMoodStats.setOnClickListener {
             startActivity(Intent(requireContext(), HistoryActivity::class.java))
         }
+
+        // Tampilkan status pengingat saat halaman dibuka
+        updateReminderSubtitle()
+
+        // Klik menu Pengingat Harian
+        binding.menuReminder.setOnClickListener {
+            val reminderPref = requireContext().getSharedPreferences("reminder_pref", MODE_PRIVATE)
+            val isEnabled = reminderPref.getBoolean("enabled", false)
+
+            if (isEnabled) {
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Pengingat Harian")
+                    .setMessage("Pilih aksi untuk pengingat harianmu:")
+                    .setPositiveButton("Ubah Jam") { _, _ ->
+                        checkNotificationPermissionAndOpenPicker()
+                    }
+                    .setNegativeButton("Matikan") { _, _ ->
+                        reminderPref.edit().putBoolean("enabled", false).apply()
+                        ReminderScheduler.cancelReminder(requireContext())
+                        updateReminderSubtitle()
+                        Toast.makeText(requireContext(), "Pengingat harian dimatikan", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNeutralButton("Batal", null)
+                    .show()
+            } else {
+                checkNotificationPermissionAndOpenPicker()
+            }
+        }
+
+        binding.btnLogout.setOnClickListener {
+            val editor = sharedPref.edit()
+            AlertDialog.Builder(requireContext())
+                .setTitle("Logout")
+                .setMessage("Apakah Anda yakin ingin keluar?")
+                .setPositiveButton("Ya") { dialog, _ ->
+                    editor.clear()
+                    editor.apply()
+                    startActivity(Intent(requireContext(), HalamanLogin::class.java))
+                    dialog.dismiss()
+                    requireActivity().finish()
+                }
+                .setNegativeButton("Batal") { dialog, _ -> dialog.dismiss() }
+                .show()
+        }
     }
+
     override fun onResume() {
         super.onResume()
         if (_binding != null) loadStatistikMood()
     }
+
+    private fun checkNotificationPermissionAndOpenPicker() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    requireContext(),
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                showTimePickerAndSchedule()
+            } else {
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            showTimePickerAndSchedule()
+        }
+    }
+
+    private fun showTimePickerAndSchedule() {
+        val sharedPref = requireContext().getSharedPreferences("reminder_pref", MODE_PRIVATE)
+        val savedHour = sharedPref.getInt("hour", 20)
+        val savedMinute = sharedPref.getInt("minute", 0)
+
+        TimePickerDialog(
+            requireContext(),
+            { _, selectedHour, selectedMinute ->
+                sharedPref.edit()
+                    .putBoolean("enabled", true)
+                    .putInt("hour", selectedHour)
+                    .putInt("minute", selectedMinute)
+                    .apply()
+
+                ReminderScheduler.scheduleDailyReminder(requireContext(), selectedHour, selectedMinute)
+                updateReminderSubtitle()
+
+                val timeText = String.format(Locale.getDefault(), "%02d:%02d", selectedHour, selectedMinute)
+                Toast.makeText(requireContext(), "Pengingat diatur setiap jam $timeText", Toast.LENGTH_SHORT).show()
+            },
+            savedHour,
+            savedMinute,
+            true
+        ).show()
+    }
+
+    private fun updateReminderSubtitle() {
+        val sharedPref = requireContext().getSharedPreferences("reminder_pref", MODE_PRIVATE)
+        val isEnabled = sharedPref.getBoolean("enabled", false)
+        if (isEnabled) {
+            val hour = sharedPref.getInt("hour", 20)
+            val minute = sharedPref.getInt("minute", 0)
+            val timeText = String.format(Locale.getDefault(), "%02d:%02d", hour, minute)
+            binding.tvReminderSubtitle.text = "Aktif setiap jam $timeText"
+        } else {
+            binding.tvReminderSubtitle.text = "Nonaktif • Ketuk untuk mengatur jadwal"
+        }
+    }
+
     private fun loadStatistikMood() {
+        val sharedPref = requireContext().getSharedPreferences("user_pref", MODE_PRIVATE)
+        val userId = sharedPref.getInt("user_id", 0)
+
+        if (userId == 0) {
+            Log.w("PROFILE_API", "Sesi user tidak ditemukan (user_id = 0)")
+            return
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val moodList = RetrofitClient.service.getMood(
-                    apiKey = RetrofitClient.API_KEY
+                    apiKey = RetrofitClient.API_KEY,
+                    userFilter = "eq.$userId"
                 )
                 if (_binding == null) return@launch
                 binding.tvTotalMoodCount.text = moodList.size.toString()

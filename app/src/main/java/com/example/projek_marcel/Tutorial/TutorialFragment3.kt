@@ -24,6 +24,8 @@ class TutorialFragment3 : Fragment() {
 
         binding.btnNext.setOnClickListener {
             startActivity(Intent(requireContext(), HalamanLogin::class.java))
+            requireActivity().finish()
+
         }
     }
 }

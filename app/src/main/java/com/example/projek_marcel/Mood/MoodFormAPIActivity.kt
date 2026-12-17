@@ -114,7 +114,12 @@ class MoodFormAPIActivity : AppCompatActivity() {
 
             val apiFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.getDefault())
             val tanggalIso = apiFormat.format(calendar.time)
-            val id = 1
+            val sharedPref = getSharedPreferences("user_pref", MODE_PRIVATE)
+            val id = sharedPref.getInt("user_id", 0)
+            if (id == 0) {
+                Toast.makeText(this, "Sesi user tidak ditemukan, silakan login ulang.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val data = mapOf(
                 "img" to selectedMoodImg.toString(),
                 "title" to mood,
