@@ -13,8 +13,11 @@ import androidx.lifecycle.lifecycleScope
 import com.example.projek_marcel.Data.api.RetrofitClient
 import com.example.projek_marcel.Data.model.Mood
 import com.example.projek_marcel.Mood.MoodFormAPIActivity
+import com.example.projek_marcel.Profile.FormEditProfileActivity
 import com.example.projek_marcel.R
 import com.example.projek_marcel.databinding.FragmentHomeBinding
+import com.example.projek_marcel.webview.WebViewActivity
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -46,14 +49,30 @@ class HomeFragment : Fragment() {
         val namaTampil = if (!fullName.isNullOrBlank()) fullName else username
         binding.txtUsername.text = "Halo $namaTampil"
 
-        // Tambah mood baru (sama seperti fabAddNote di HistoryFragment)
+        // Tambah mood baru
         binding.btnTambahMood.setOnClickListener {
             openForm()
         }
 
-        // Lihat / edit detail mood terbaru (sama seperti onEdit di HistoryFragment)
+        // Lihat / edit detail mood terbaru
         binding.btnLihatDetail.setOnClickListener {
             latestMood?.let { mood -> openForm(mood) }
+        }
+
+        // Menu cepat di beranda
+        val bottomNav = requireActivity().findViewById<BottomNavigationView>(R.id.bottom_nav_view)
+
+        binding.menuRiwayat.setOnClickListener {
+            bottomNav.selectedItemId = R.id.message
+        }
+        binding.menuPengingat.setOnClickListener {
+            bottomNav.selectedItemId = R.id.more
+        }
+        binding.menuArtikel.setOnClickListener {
+            startActivity(Intent(requireContext(), WebViewActivity::class.java))
+        }
+        binding.menuEditProfil.setOnClickListener {
+            startActivity(Intent(requireContext(), FormEditProfileActivity::class.java))
         }
     }
 

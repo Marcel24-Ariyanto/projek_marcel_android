@@ -17,6 +17,7 @@ import com.example.projek_marcel.Data.api.RetrofitClient
 import com.example.projek_marcel.Data.model.Mood
 import com.example.projek_marcel.Mood.MoodAdapterAPI
 import com.example.projek_marcel.Mood.MoodFormAPIActivity
+import com.example.projek_marcel.R
 import com.example.projek_marcel.databinding.FragmentHistoryBinding
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
@@ -29,6 +30,16 @@ class HistoryFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var adapter: MoodAdapterAPI
 
+    // Semua mood pada periode terpilih (sebelum difilter chip)
+    private var daftarMood: List<Mood> = emptyList()
+
+    // Filter chip yang sedang dipilih: semua, senang, biasa, sedih, lelah, marah
+    private var filterTerpilih = "semua"
+
+    // Periode yang dipilih dari option menu, nilainya sesuai DateFilterHelper
+    private var periodeTerpilih = "1_MINGGU"
+    private var judulPeriode = "Minggu ini"
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -40,7 +51,8 @@ class HistoryFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.toolbar.title = "Riwayat Minggu ini"
+        binding.toolbar.title = "Riwayat $judulPeriode"
+
         adapter = MoodAdapterAPI(
             onEdit = { buku -> openForm(buku) },
             onLongClick = { mood -> showDeleteSnackbar(mood) }
@@ -48,6 +60,79 @@ class HistoryFragment : Fragment() {
         binding.rvProducts.layoutManager = LinearLayoutManager(requireContext())
         binding.rvProducts.adapter = adapter
         binding.fabAddNote.setOnClickListener { openForm() }
+
+        // Option menu di toolbar (titik tiga)
+        binding.toolbar.inflateMenu(R.menu.menu_history)
+        binding.toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_refresh -> {
+                    loadMood()
+                    true
+                }
+                R.id.periode_1_minggu -> {
+                    gantiPeriode(item, "1_MINGGU", "Minggu ini")
+                    true
+                }
+                R.id.periode_1_bulan -> {
+                    gantiPeriode(item, "1_BULAN", "1 Bulan")
+                    true
+                }
+                R.id.periode_3_bulan -> {
+                    gantiPeriode(item, "3_BULAN", "3 Bulan")
+                    true
+                }
+                R.id.periode_6_bulan -> {
+                    gantiPeriode(item, "6_BULAN", "6 Bulan")
+                    true
+                }
+                R.id.periode_1_tahun -> {
+                    gantiPeriode(item, "1_TAHUN", "1 Tahun")
+                    true
+                }
+                else -> false
+            }
+        }
+
+        // Filter mood dengan ChipGroup
+        binding.chipGroupFilter.setOnCheckedStateChangeListener { _, checkedIds ->
+            filterTerpilih = when (checkedIds.firstOrNull()) {
+                R.id.chipSenang -> "senang"
+                R.id.chipBiasa -> "biasa"
+                R.id.chipSedih -> "sedih"
+                R.id.chipLelah -> "lelah"
+                R.id.chipMarah -> "marah"
+                else -> "semua"
+            }
+            terapkanFilter()
+        }
+    }
+
+    // Dipanggil saat salah satu periode di option menu dipilih
+    private fun gantiPeriode(item: android.view.MenuItem, kode: String, judul: String) {
+        item.isChecked = true
+        periodeTerpilih = kode
+        judulPeriode = judul
+        binding.toolbar.title = "Riwayat $judulPeriode"
+        loadMood()
+    }
+
+    // Menampilkan data sesuai chip yang dipilih
+    private fun terapkanFilter() {
+        val hasil = if (filterTerpilih == "semua") {
+            daftarMood
+        } else {
+            daftarMood.filter { cocokDenganFilter(it.title) }
+        }
+        adapter.updateBuku(hasil)
+        binding.rvProducts.isVisible = hasil.isNotEmpty()
+    }
+
+    private fun cocokDenganFilter(title: String?): Boolean {
+        val key = (title ?: "").lowercase(Locale.getDefault())
+        return when (filterTerpilih) {
+            "senang" -> key.contains("senang") || key.contains("bahagia")
+            else -> key.contains(filterTerpilih)
+        }
     }
 
     private fun showDeleteSnackbar(mood: Mood) {
@@ -57,7 +142,7 @@ class HistoryFragment : Fragment() {
             Snackbar.LENGTH_LONG
         )
             .setAction("Hapus") {
-                showDeleteConfirmDialog(mood) // <-- Munculkan AlertDialog dulu
+                showDeleteConfirmDialog(mood)
             }
             .setActionTextColor(
                 androidx.core.content.ContextCompat.getColor(
@@ -67,6 +152,7 @@ class HistoryFragment : Fragment() {
             )
             .show()
     }
+
     private fun showDeleteConfirmDialog(mood: Mood) {
         AlertDialog.Builder(requireContext())
             .setTitle("Konfirmasi Hapus")
@@ -83,7 +169,6 @@ class HistoryFragment : Fragment() {
     private fun deleteMood(mood: Mood) {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                // Sesuaikan nama fungsi dan parameter dengan ApiService kamu
                 RetrofitClient.service.deleteMood(
                     apiKey = RetrofitClient.API_KEY,
                     idFilter = "eq.${mood.id}"
@@ -145,18 +230,15 @@ class HistoryFragment : Fragment() {
 
                 if (_binding == null) return@launch
 
-                // Ambil batas waktu mulai untuk 1 minggu terakhir
-                val startTime = DateFilterHelper.getStartTimeByFilter("1_MINGGU")
+                // Batas waktu mulai sesuai periode yang dipilih di option menu
+                val startTime = DateFilterHelper.getStartTimeByFilter(periodeTerpilih)
 
-                // Filter data mood agar hanya menampilkan data 1 minggu terakhir
-                val filteredMoods = allMoods.filter { mood ->
-                    val moodTime = parseDateToMillis(mood.date)
-                    moodTime >= startTime
+                daftarMood = allMoods.filter { mood ->
+                    parseDateToMillis(mood.date) >= startTime
                 }
 
-                Log.d("HISTORY_API", "User $userId - Total: ${allMoods.size}, 1 Minggu: ${filteredMoods.size}")
-                adapter.updateBuku(filteredMoods)
-                binding.rvProducts.isVisible = filteredMoods.isNotEmpty()
+                Log.d("HISTORY_API", "User $userId - Total: ${allMoods.size}, $judulPeriode: ${daftarMood.size}")
+                terapkanFilter()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

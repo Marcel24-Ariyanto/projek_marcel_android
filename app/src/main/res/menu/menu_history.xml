@@ -1,15 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+
     <item
-        android:id="@+id/action_riwayat"
-        android:title="Riwayat"
-        android:icon="@drawable/ic_logout"
-         />
-    <item
-        android:id="@+id/action_settings"
-        android:title="Settings"
-        app:showAsAction="never"
-        
-        />
+        android:id="@+id/action_refresh"
+        android:title="Refresh"
+        app:showAsAction="never" />
+
+    <group
+        android:id="@+id/group_periode"
+        android:checkableBehavior="single">
+        <item
+            android:id="@+id/periode_1_minggu"
+            android:checked="true"
+            android:title="Minggu ini"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/periode_1_bulan"
+            android:title="1 Bulan"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/periode_3_bulan"
+            android:title="3 Bulan"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/periode_6_bulan"
+            android:title="6 Bulan"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/periode_1_tahun"
+            android:title="1 Tahun"
+            app:showAsAction="never" />
+    </group>
 </menu>
