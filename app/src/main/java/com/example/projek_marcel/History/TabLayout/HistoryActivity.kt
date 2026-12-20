@@ -6,6 +6,7 @@ import android.view.MenuItem
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -23,9 +24,15 @@ import kotlin.coroutines.cancellation.CancellationException
 class HistoryActivity : AppCompatActivity() {
     private lateinit var binding: ActivityHistoryBinding
 
-    // Judul dan kode periode tiap tab, urutannya sama dengan urutan tab
+    // Judul, kode periode, dan ikon tiap tab, urutannya sama dengan urutan tab
     private val judulTab = listOf("1 Bulan", "3 Bulan", "6 Bulan", "1 Tahun")
     private val kodePeriode = listOf("1_BULAN", "3_BULAN", "6_BULAN", "1_TAHUN")
+    private val ikonTab = listOf(
+        R.drawable.ic_calendar,
+        R.drawable.ic_calendar,
+        R.drawable.ic_calendar,
+        R.drawable.ic_calendar
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,9 +56,10 @@ class HistoryActivity : AppCompatActivity() {
         binding.viewPager.adapter = tabsAdapter
         // 3. Hubungkan TabLayout dan ViewPager2
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
-            // Tampilan tab dibuat sendiri: judul + angka jumlah catatan
+            // Tampilan tab dibuat sendiri: ikon + judul + angka jumlah catatan
             tab.setCustomView(R.layout.item_tab_riwayat)
             tab.text = judulTab[position]
+            tab.icon = ContextCompat.getDrawable(this, ikonTab[position])
         }.attach()
     }
 

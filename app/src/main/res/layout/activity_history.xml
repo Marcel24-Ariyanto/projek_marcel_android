@@ -6,19 +6,21 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     tools:context=".History.TabLayout.HistoryActivity">
+
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
         android:fontFamily="@font/poppins_semibold"
-
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="@color/background_color"
         app:subtitleTextColor="@android:color/black"
-        app:titleTextColor="@android:color/black" />
+        app:titleTextColor="@android:color/black"
+        tools:ignore="MissingConstraints" />
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_layout"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        app:tabIconTint="@color/tab_riwayat_text"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/toolbar" />
