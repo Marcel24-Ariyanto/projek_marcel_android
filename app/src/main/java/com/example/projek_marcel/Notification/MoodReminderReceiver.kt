@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.example.projek_marcel.BaseActivity
 import com.example.projek_marcel.Helper.ReminderScheduler
 import com.example.projek_marcel.MainActivity
 import com.example.projek_marcel.R
@@ -35,7 +36,7 @@ class MoodReminderReceiver : BroadcastReceiver() {
         }
 
         // Intent agar saat notifikasi diklik, aplikasi terbuka
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+        val openAppIntent = Intent(context, BaseActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         val pendingIntent = PendingIntent.getActivity(

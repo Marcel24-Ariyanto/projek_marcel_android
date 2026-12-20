@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -59,14 +60,26 @@ class TabBFragment : Fragment() {
             Snackbar.LENGTH_LONG
         )
             .setAction("Hapus") {
-                deleteMood(mood)
+                showDeleteConfirmDialog(mood) // <-- Munculkan AlertDialog dulu
             }
             .setActionTextColor(
-                ContextCompat.getColor(
+                androidx.core.content.ContextCompat.getColor(
                     requireContext(),
                     android.R.color.holo_red_light
                 )
             )
+            .show()
+    }
+    private fun showDeleteConfirmDialog(mood: Mood) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Konfirmasi Hapus")
+            .setMessage("Yakin ingin menghapus catatan \"${mood.title}\"? Tindakan ini tidak bisa dibatalkan.")
+            .setPositiveButton("Ya, Hapus") { _, _ ->
+                deleteMood(mood)
+            }
+            .setNegativeButton("Batal") { dialog, _ ->
+                dialog.dismiss()
+            }
             .show()
     }
     private fun deleteMood(mood: Mood) {

@@ -68,6 +68,9 @@ class ProfileFragment : Fragment() {
         binding.menuMoodStats.setOnClickListener {
             startActivity(Intent(requireContext(), HistoryActivity::class.java))
         }
+        binding.btnEditProfile.setOnClickListener {
+            startActivity(Intent(requireContext(), FormEditProfileActivity::class.java))
+        }
 
         // Tampilkan status pengingat saat halaman dibuka
         updateReminderSubtitle()
@@ -116,7 +119,10 @@ class ProfileFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        if (_binding != null) loadStatistikMood()
+        if (_binding != null) {
+            loadStatistikMood()
+            loadUserProfile()
+        }
     }
 
     private fun checkNotificationPermissionAndOpenPicker() {
@@ -173,11 +179,23 @@ class ProfileFragment : Fragment() {
             binding.tvReminderSubtitle.text = "Nonaktif • Ketuk untuk mengatur jadwal"
         }
     }
+    private fun loadUserProfile() {
+        val sharedPref = requireContext().getSharedPreferences("user_pref", MODE_PRIVATE)
+        val fullName = sharedPref.getString("full_name", "")
+        var gender = sharedPref.getString("gender", "")
+        gender = if (gender.equals("Man", ignoreCase = true)) "Pria" else "Wanita"
 
+        binding.tvProfileName.text = fullName
+        binding.tvProfileGender.text = gender
+    }
     private fun loadStatistikMood() {
         val sharedPref = requireContext().getSharedPreferences("user_pref", MODE_PRIVATE)
-        val userId = sharedPref.getInt("user_id", 0)
 
+        val userId = sharedPref.getInt("user_id", 0)
+        if (userId == 0) {
+            Log.w("PROFILE_API", "Sesi user tidak ditemukan (user_id = 0)")
+            return
+        }
         if (userId == 0) {
             Log.w("PROFILE_API", "Sesi user tidak ditemukan (user_id = 0)")
             return

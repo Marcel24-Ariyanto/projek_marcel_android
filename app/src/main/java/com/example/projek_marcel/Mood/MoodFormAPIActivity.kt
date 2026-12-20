@@ -172,18 +172,29 @@ class MoodFormAPIActivity : AppCompatActivity() {
     }
 
     private fun formatTanggalDariIso(isoDate: String): String {
-        return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
-            val date = parser.parse(isoDate)
-            if (date != null) {
-                calendar.time = date
-                val formatIndonesia = SimpleDateFormat("d MMMM yyyy", Locale("id", "ID"))
-                formatIndonesia.format(date)
-            } else {
-                isoDate
+        val cleanDate = isoDate.trim()
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd"
+        )
+
+        val formatIndonesia = SimpleDateFormat("d MMMM yyyy", Locale("id", "ID"))
+
+        for (pattern in formats) {
+            try {
+                val parser = SimpleDateFormat(pattern, Locale.getDefault())
+                val date = parser.parse(cleanDate)
+                if (date != null) {
+                    calendar.time = date
+                    return formatIndonesia.format(date)
+                }
+            } catch (_: Exception) {
+                // Lanjut coba format berikutnya
             }
-        } catch (e: Exception) {
-            isoDate
         }
+        return cleanDate
     }
 }
